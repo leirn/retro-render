@@ -1,6 +1,6 @@
 [package]
 name = "retro-render"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.90"
 description = "GPU rendering of indexed-color retro framebuffers (emulators, retro game ports): palette lookup, scaling modes, aspect ratio correction"

@@ -100,8 +100,7 @@ impl<'window> Renderer<'window> {
         let mut config = surface
             .get_default_config(&adapter, width.max(1), height.max(1))
             .ok_or_else(|| RenderError::Surface("surface not supported by the adapter".into()))?;
-        // VSync, supported everywhere
-        config.present_mode = wgpu::PresentMode::Fifo;
+        config.present_mode = present_mode(true);
         surface.configure(&device, &config);
         let gpu = Gpu::new(device, queue, config.format);
         Ok(Renderer {
@@ -137,6 +136,19 @@ impl<'window> Renderer<'window> {
 
     pub fn set_pixel_aspect(&mut self, aspect: PixelAspect) {
         self.settings.pixel_aspect = aspect;
+    }
+
+    /// VSync (on by default): `render` waits for the screen refresh.
+    ///
+    /// Turn it off when something else paces the program, e.g. an emulator synchronized
+    /// on its audio output: waiting for both would add latency and drift.
+    pub fn set_vsync(&mut self, enabled: bool) {
+        self.config.present_mode = present_mode(enabled);
+        self.surface.configure(&self.gpu.device, &self.config);
+    }
+
+    pub fn is_vsync_enabled(&self) -> bool {
+        self.config.present_mode == wgpu::PresentMode::AutoVsync
     }
 
     /// Draw `frame` and show it (waits for VSync)
@@ -185,6 +197,15 @@ impl Renderer<'static> {
     {
         // SAFETY: guaranteed by the caller
         unsafe { Self::from_handles(window, width, height) }
+    }
+}
+
+/// Present modes available everywhere: wgpu falls back to VSync when tearing is unsupported
+fn present_mode(vsync: bool) -> wgpu::PresentMode {
+    if vsync {
+        wgpu::PresentMode::AutoVsync
+    } else {
+        wgpu::PresentMode::AutoNoVsync
     }
 }
 
