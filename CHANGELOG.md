@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- `Renderer::set_vsync`: VSync can be turned off when the program paces itself
+  (e.g. an emulator synchronized on its audio output)
+
 ## 0.1.0
 
 First version.
