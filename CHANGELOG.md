@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0
+
+First version.
+
+- `Frame` and `Palette`: indexed-color image (up to 256 colors) with validation
+- `Renderer`: draws frames into any window providing `raw-window-handle` 0.6 handles,
+  with VSync
+- Palette lookup and nearest-neighbor scaling on the GPU (wgpu)
+- Scaling modes: aspect fit, integer factor, aspect fill, stretch
+- Pixel aspect correction (`PixelAspect::display_ratio(4.0, 3.0)`)
+- `OffscreenRenderer`: renders into memory for tests and screenshots
+- SDL2 example

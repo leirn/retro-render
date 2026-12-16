@@ -1,0 +1,20 @@
+[package]
+name = "retro-render"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.87"
+description = "GPU rendering of indexed-color retro framebuffers (emulators, retro game ports): palette lookup, scaling modes, aspect ratio correction"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/leirn/retro-render"
+readme = "README.md"
+keywords = ["retro", "emulator", "wgpu", "pixel-art", "framebuffer"]
+categories = ["rendering", "emulators", "game-development"]
+exclude = [".github/"]
+
+[dependencies]
+pollster = "1"
+raw-window-handle = "0.6"
+wgpu = "31"
+
+[dev-dependencies]
+sdl2 = { version = "0.39", features = ["raw-window-handle"] }
