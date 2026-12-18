@@ -1,10 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- Documentation for every public item, and a warning on missing docs
+- README: depend on the crates.io version
+
 ## 0.1.1
 
 First version published on crates.io.
-
-- Documentation for every public item
 
 - `Renderer::set_vsync`: VSync can be turned off when the program paces itself
   (e.g. an emulator synchronized on its audio output)
