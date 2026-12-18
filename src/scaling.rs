@@ -37,9 +37,13 @@ impl PixelAspect {
 /// Rectangle in window pixels. May extend outside the window (AspectFill)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {
+    /// Left edge, from the left of the window
     pub x: f32,
+    /// Top edge, from the top of the window
     pub y: f32,
+    /// Width in window pixels
     pub width: f32,
+    /// Height in window pixels
     pub height: f32,
 }
 
