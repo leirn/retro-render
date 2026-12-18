@@ -31,6 +31,8 @@
 //! [`OffscreenRenderer`] renders into memory instead, without a window: for tests
 //! and screenshots.
 
+#![warn(missing_docs)]
+
 mod error;
 mod frame;
 mod gpu;

@@ -25,7 +25,7 @@ Used by [nes_emu_rust](https://github.com/leirn/nes_emu_rust) and
 
 ```toml
 [dependencies]
-retro-render = { git = "https://github.com/leirn/retro-render" }
+retro-render = "0.1"
 ```
 
 ```rust

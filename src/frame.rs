@@ -32,6 +32,7 @@ impl Palette {
         self.colors.is_empty()
     }
 
+    /// The colors, in index order
     pub fn colors(&self) -> &[Rgb] {
         &self.colors
     }
@@ -81,18 +82,22 @@ impl<'a> Frame<'a> {
         })
     }
 
+    /// Width in pixels
     pub fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels
     pub fn height(&self) -> u32 {
         self.height
     }
 
+    /// Palette indices, one byte per pixel, row by row
     pub fn pixels(&self) -> &'a [u8] {
         self.pixels
     }
 
+    /// The palette the indices refer to
     pub fn palette(&self) -> &'a Palette {
         self.palette
     }
@@ -110,8 +115,16 @@ impl<'a> Frame<'a> {
 /// Invalid frame or palette
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FrameError {
+    /// Width or height is 0
     EmptyFrame,
-    PixelCountMismatch { expected: usize, actual: usize },
+    /// The pixel buffer does not hold `width * height` indices
+    PixelCountMismatch {
+        /// `width * height`
+        expected: usize,
+        /// Length of the pixel buffer
+        actual: usize,
+    },
+    /// A palette needs 1 to 256 colors; holds the number given
     InvalidPaletteSize(usize),
 }
 

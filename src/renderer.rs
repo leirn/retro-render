@@ -9,7 +9,9 @@ use std::marker::PhantomData;
 /// Display settings shared by both renderers
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Settings {
+    /// How the frame is fitted into the window
     pub scaling_mode: ScalingMode,
+    /// Shape of the source pixels
     pub pixel_aspect: PixelAspect,
 }
 
@@ -122,18 +124,22 @@ impl<'window> Renderer<'window> {
         self.surface.configure(&self.gpu.device, &self.config);
     }
 
+    /// Current display settings
     pub fn settings(&self) -> Settings {
         self.settings
     }
 
+    /// Replaces all display settings, applied from the next `render`
     pub fn set_settings(&mut self, settings: Settings) {
         self.settings = settings;
     }
 
+    /// How the frame is fitted into the window, applied from the next `render`
     pub fn set_scaling_mode(&mut self, mode: ScalingMode) {
         self.settings.scaling_mode = mode;
     }
 
+    /// Shape of the source pixels, applied from the next `render`
     pub fn set_pixel_aspect(&mut self, aspect: PixelAspect) {
         self.settings.pixel_aspect = aspect;
     }
@@ -147,6 +153,7 @@ impl<'window> Renderer<'window> {
         self.surface.configure(&self.gpu.device, &self.config);
     }
 
+    /// True when `render` waits for the screen refresh
     pub fn is_vsync_enabled(&self) -> bool {
         self.config.present_mode == wgpu::PresentMode::AutoVsync
     }
@@ -258,6 +265,7 @@ impl OffscreenRenderer {
         })
     }
 
+    /// Replaces all display settings, applied from the next `render`
     pub fn set_settings(&mut self, settings: Settings) {
         self.settings = settings;
     }
