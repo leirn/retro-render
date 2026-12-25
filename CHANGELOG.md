@@ -6,6 +6,9 @@
   `SharpBilinear`, `Scale2x`, `Scanlines`, `Crt`, chosen with `set_filter` on both
   renderers. Without the feature nothing changes
 - `filter_gallery` example; F4 cycles the filters in `sdl2_window`
+- Pixel-art upscalers `Filter::ScaleFx` (ScaleFX by Sp00kyFox, 5 passes, original colours
+  only) and `Filter::Xbr` (xBR-lv2 by Hyllian), ported from the MIT-licensed libretro
+  shaders; shaders compiled on first use of each filter
 
 ## 0.1.2
 
