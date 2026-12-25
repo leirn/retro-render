@@ -12,7 +12,12 @@ fn palette() -> Palette {
     Palette::new(&[[255, 0, 0], [0, 255, 0], [255, 255, 255]]).unwrap()
 }
 
+/// One render at a time: Mesa lavapipe, the software GPU of the CI, can
+/// crash when several devices compile pipelines at once
+static GPU: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn render(width: u32, height: u32, frame: &Frame, filter: Filter, mode: ScalingMode) -> Vec<u8> {
+    let _gpu = GPU.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut renderer = OffscreenRenderer::new(width, height).expect("a GPU adapter is needed");
     renderer.set_settings(Settings {
         scaling_mode: mode,
