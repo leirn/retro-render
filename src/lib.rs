@@ -34,7 +34,7 @@
 //! # Display filters
 //!
 //! With the `filters` feature (off by default), `set_filter` on both renderers picks
-//! a [`Filter`](crate::Filter): sharp bilinear, Scale2x, scanlines or a CRT look.
+//! a `Filter`: sharp bilinear, Scale2x, scanlines or a CRT look.
 //! Without it, nothing of the filters is compiled.
 //!
 //! ```toml
