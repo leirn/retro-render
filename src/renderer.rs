@@ -49,6 +49,8 @@ pub struct Renderer<'window> {
     config: wgpu::SurfaceConfiguration,
     gpu: Gpu,
     settings: Settings,
+    #[cfg(feature = "filters")]
+    filter: crate::Filter,
     /// Borrows the window, and is neither `Send` nor `Sync`: most platforms require
     /// the window to be used from the thread that created it
     _window: PhantomData<(&'window (), *const ())>,
@@ -110,6 +112,8 @@ impl<'window> Renderer<'window> {
             config,
             gpu,
             settings: Settings::default(),
+            #[cfg(feature = "filters")]
+            filter: crate::Filter::default(),
             _window: PhantomData,
         })
     }
@@ -153,6 +157,18 @@ impl<'window> Renderer<'window> {
         self.surface.configure(&self.gpu.device, &self.config);
     }
 
+    /// Display filter, applied from the next `render` (feature `filters`)
+    #[cfg(feature = "filters")]
+    pub fn set_filter(&mut self, filter: crate::Filter) {
+        self.filter = filter;
+    }
+
+    /// Current display filter (feature `filters`)
+    #[cfg(feature = "filters")]
+    pub fn filter(&self) -> crate::Filter {
+        self.filter
+    }
+
     /// True when `render` waits for the screen refresh
     pub fn is_vsync_enabled(&self) -> bool {
         self.config.present_mode == wgpu::PresentMode::AutoVsync
@@ -175,7 +191,11 @@ impl<'window> Renderer<'window> {
         };
         let view = surface_texture.texture.create_view(&Default::default());
         self.gpu.upload(frame);
-        self.gpu.draw(&view, self.viewport(frame));
+        let viewport = self.viewport(frame);
+        #[cfg(feature = "filters")]
+        self.gpu.draw_filtered(&view, viewport, self.filter);
+        #[cfg(not(feature = "filters"))]
+        self.gpu.draw(&view, viewport);
         self.gpu.queue.present(surface_texture);
         Ok(())
     }
@@ -226,6 +246,8 @@ pub struct OffscreenRenderer {
     target: wgpu::Texture,
     readback: wgpu::Buffer,
     settings: Settings,
+    #[cfg(feature = "filters")]
+    filter: crate::Filter,
 }
 
 const OFFSCREEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -262,12 +284,20 @@ impl OffscreenRenderer {
             target,
             readback,
             settings: Settings::default(),
+            #[cfg(feature = "filters")]
+            filter: crate::Filter::default(),
         })
     }
 
     /// Replaces all display settings, applied from the next `render`
     pub fn set_settings(&mut self, settings: Settings) {
         self.settings = settings;
+    }
+
+    /// Display filter, applied from the next `render` (feature `filters`)
+    #[cfg(feature = "filters")]
+    pub fn set_filter(&mut self, filter: crate::Filter) {
+        self.filter = filter;
     }
 
     /// Render `frame` and return the image as RGBA bytes, row by row
@@ -282,6 +312,9 @@ impl OffscreenRenderer {
         );
         self.gpu.upload(frame);
         let view = self.target.create_view(&Default::default());
+        #[cfg(feature = "filters")]
+        self.gpu.draw_filtered(&view, viewport, self.filter);
+        #[cfg(not(feature = "filters"))]
         self.gpu.draw(&view, viewport);
 
         let row_bytes = padded_bytes_per_row(self.width);

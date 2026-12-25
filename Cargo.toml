@@ -16,5 +16,16 @@ pollster = "1"
 raw-window-handle = "0.6"
 wgpu = "31"
 
+[features]
+# Display filters: sharp bilinear, Scale2x, scanlines, CRT. Off by default
+filters = []
+
+[package.metadata.docs.rs]
+all-features = true
+
 [dev-dependencies]
 sdl2 = { version = "0.39", features = ["raw-window-handle"] }
+
+[[example]]
+name = "filter_gallery"
+required-features = ["filters"]

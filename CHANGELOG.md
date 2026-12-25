@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Display filters behind the new `filters` feature (off by default): `Filter::Nearest`,
+  `SharpBilinear`, `Scale2x`, `Scanlines`, `Crt`, chosen with `set_filter` on both
+  renderers. Without the feature nothing changes
+- `filter_gallery` example; F4 cycles the filters in `sdl2_window`
+
 ## 0.1.2
 
 - Documentation for every public item, and a warning on missing docs
