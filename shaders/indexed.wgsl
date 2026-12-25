@@ -31,3 +31,37 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let index = textureLoad(indices, texel, 0).r;
     return textureLoad(palette, vec2<i32>(i32(index), 0), 0);
 }
+
+// Scale2x (EPX): each source pixel becomes 2x2, and a corner takes the
+// colour of its two neighbours when they match, which rounds diagonal
+// edges. Indices are compared, so only exactly equal colours count.
+fn index_at(p: vec2<i32>) -> u32 {
+    let size = vec2<i32>(textureDimensions(indices));
+    return textureLoad(indices, clamp(p, vec2<i32>(0), size - 1), 0).r;
+}
+
+@fragment
+fn fs_scale2x(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let uv = (position.xy - params.rect.xy) / params.rect.zw;
+    if any(uv < vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0)) {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    let texel = uv * vec2<f32>(textureDimensions(indices));
+    let p = vec2<i32>(floor(texel));
+    let right = fract(texel.x) >= 0.5;
+    let bottom = fract(texel.y) >= 0.5;
+    let e = index_at(p);
+    let b = index_at(p + vec2<i32>(0, -1));
+    let d = index_at(p + vec2<i32>(-1, 0));
+    let f = index_at(p + vec2<i32>(1, 0));
+    let h = index_at(p + vec2<i32>(0, 1));
+    var index = e;
+    if b != h && d != f {
+        let vertical = select(b, h, bottom);
+        let horizontal = select(d, f, right);
+        if vertical == horizontal {
+            index = horizontal;
+        }
+    }
+    return textureLoad(palette, vec2<i32>(i32(index), 0), 0);
+}

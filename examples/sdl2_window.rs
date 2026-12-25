@@ -1,7 +1,7 @@
 //! Animated 256x240 test pattern in an SDL2 window.
 //!
 //! Keys: F1 cycles the scaling modes, F2 toggles 4:3 display, F3 toggles VSync,
-//! Escape quits.
+//! F4 cycles the display filters (with `--features filters`), Escape quits.
 //! Run with `cargo run --example sdl2_window`.
 
 use retro_render::{Frame, Palette, PixelAspect, Renderer, ScalingMode};
@@ -86,6 +86,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let enabled = !renderer.is_vsync_enabled();
                     renderer.set_vsync(enabled);
                     println!("VSync: {}", enabled);
+                }
+                #[cfg(feature = "filters")]
+                Event::KeyDown {
+                    keycode: Some(Keycode::F4),
+                    ..
+                } => {
+                    let filter = renderer.filter().next();
+                    renderer.set_filter(filter);
+                    println!("Filter: {}", filter.name());
                 }
                 Event::Window {
                     win_event: WindowEvent::SizeChanged(..),

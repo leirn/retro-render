@@ -6,13 +6,17 @@ use crate::scaling::Viewport;
 pub(crate) struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
+    #[cfg_attr(not(feature = "filters"), allow(dead_code))]
+    pub target_format: wgpu::TextureFormat,
     pipeline: wgpu::RenderPipeline,
-    bind_group_layout: wgpu::BindGroupLayout,
-    params: wgpu::Buffer,
-    palette: wgpu::Texture,
+    pub bind_group_layout: wgpu::BindGroupLayout,
+    pub params: wgpu::Buffer,
+    pub palette: wgpu::Texture,
     /// Index texture, recreated when the frame size changes
-    indices: Option<(wgpu::Texture, u32, u32)>,
-    bind_group: Option<wgpu::BindGroup>,
+    pub indices: Option<(wgpu::Texture, u32, u32)>,
+    pub bind_group: Option<wgpu::BindGroup>,
+    #[cfg(feature = "filters")]
+    filters: Option<crate::filter::Filters>,
 }
 
 impl Gpu {
@@ -50,31 +54,7 @@ impl Gpu {
             ..Default::default()
         });
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("retro-render pipeline"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = create_pipeline(&device, &layout, &shader, "fs_main", target_format);
 
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("retro-render params"),
@@ -95,12 +75,15 @@ impl Gpu {
         Gpu {
             device,
             queue,
+            target_format,
             pipeline,
             bind_group_layout,
             params,
             palette,
             indices: None,
             bind_group: None,
+            #[cfg(feature = "filters")]
+            filters: None,
         }
     }
 
@@ -130,34 +113,34 @@ impl Gpu {
         let Some(bind_group) = &self.bind_group else {
             return;
         };
-        let rect = [viewport.x, viewport.y, viewport.width, viewport.height];
-        let bytes: Vec<u8> = rect.iter().flat_map(|value| value.to_le_bytes()).collect();
-        self.queue.write_buffer(&self.params, 0, &bytes);
-
+        self.queue
+            .write_buffer(&self.params, 0, &rect_bytes(viewport));
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("retro-render draw"),
             });
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("retro-render pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, bind_group, &[]);
-            pass.draw(0..3, 0..1);
-        }
+        run_pass(&mut encoder, view, &self.pipeline, bind_group);
         self.queue.submit([encoder.finish()]);
+    }
+
+    /// Draw the last uploaded frame through `filter`
+    #[cfg(feature = "filters")]
+    pub fn draw_filtered(
+        &mut self,
+        view: &wgpu::TextureView,
+        viewport: Viewport,
+        filter: crate::Filter,
+    ) {
+        if filter == crate::Filter::Nearest {
+            return self.draw(view, viewport);
+        }
+        let mut filters = self
+            .filters
+            .take()
+            .unwrap_or_else(|| crate::filter::Filters::new(self));
+        filters.draw(self, view, viewport, filter);
+        self.filters = Some(filters);
     }
 
     fn create_bind_group(&self, indices: &wgpu::Texture) -> wgpu::BindGroup {
@@ -184,7 +167,78 @@ impl Gpu {
     }
 }
 
-fn texture_entry(binding: u32, sample_type: wgpu::TextureSampleType) -> wgpu::BindGroupLayoutEntry {
+/// Viewport rectangle as a uniform: x, y, width, height
+pub(crate) fn rect_bytes(viewport: Viewport) -> Vec<u8> {
+    [viewport.x, viewport.y, viewport.width, viewport.height]
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect()
+}
+
+/// Full-target pass: one triangle, cleared to black first
+pub(crate) fn run_pass(
+    encoder: &mut wgpu::CommandEncoder,
+    view: &wgpu::TextureView,
+    pipeline: &wgpu::RenderPipeline,
+    bind_group: &wgpu::BindGroup,
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("retro-render pass"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    });
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, bind_group, &[]);
+    pass.draw(0..3, 0..1);
+}
+
+/// Pipeline drawing the full-target triangle with fragment `entry_point`
+pub(crate) fn create_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    entry_point: &str,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(entry_point),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some(entry_point),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: Default::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+pub(crate) fn texture_entry(
+    binding: u32,
+    sample_type: wgpu::TextureSampleType,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::FRAGMENT,
@@ -197,7 +251,7 @@ fn texture_entry(binding: u32, sample_type: wgpu::TextureSampleType) -> wgpu::Bi
     }
 }
 
-fn create_texture(
+pub(crate) fn create_texture(
     device: &wgpu::Device,
     label: &str,
     width: u32,

@@ -30,16 +30,30 @@
 //!
 //! [`OffscreenRenderer`] renders into memory instead, without a window: for tests
 //! and screenshots.
+//!
+//! # Display filters
+//!
+//! With the `filters` feature (off by default), `set_filter` on both renderers picks
+//! a `Filter`: sharp bilinear, Scale2x, scanlines or a CRT look.
+//! Without it, nothing of the filters is compiled.
+//!
+//! ```toml
+//! retro-render = { version = "0.1", features = ["filters"] }
+//! ```
 
 #![warn(missing_docs)]
 
 mod error;
+#[cfg(feature = "filters")]
+mod filter;
 mod frame;
 mod gpu;
 mod renderer;
 mod scaling;
 
 pub use error::RenderError;
+#[cfg(feature = "filters")]
+pub use filter::Filter;
 pub use frame::{Frame, FrameError, Palette, Rgb};
 pub use renderer::{OffscreenRenderer, Renderer, Settings};
 pub use scaling::{PixelAspect, ScalingMode, Viewport, compute_viewport};

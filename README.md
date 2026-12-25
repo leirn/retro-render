@@ -12,7 +12,8 @@ a window with [wgpu](https://wgpu.rs) (Vulkan, Metal, DirectX 12, OpenGL):
 - scaling modes: aspect fit (letterboxing), integer factor, aspect fill, stretch,
 - aspect ratio correction for the non-square pixels of the original hardware
   (e.g. 320x200 or 256x240 shown at 4:3),
-- an offscreen renderer for tests and screenshots, which also runs on a software GPU.
+- an offscreen renderer for tests and screenshots, which also runs on a software GPU,
+- optional display filters (feature `filters`): sharp bilinear, Scale2x, scanlines, CRT.
 
 It works with any window library providing `raw-window-handle` 0.6 handles
 (SDL2 with its `raw-window-handle` feature, winit...). Input, events and sound stay
@@ -45,10 +46,42 @@ stored in the same struct as the window, create it with the `unsafe`
 
 A complete SDL2 example: `cargo run --example sdl2_window` (F1: scaling mode, F2: 4:3).
 
+## Display filters
+
+Opt-in, so that programs that do not use them do not compile them:
+
+```toml
+[dependencies]
+retro-render = { version = "0.1", features = ["filters"] }
+```
+
+```rust
+use retro_render::Filter;
+
+renderer.set_filter(Filter::Crt);
+// or cycle through them from a key: renderer.set_filter(renderer.filter().next());
+```
+
+| Filter | Look |
+|---|---|
+| `Nearest` (default) | square sharp pixels; uneven widths at non-integer scales |
+| `SharpBilinear` | sharp pixels of even widths: blends only across the screen pixel on their edges |
+| `Scale2x` | EPX: rounds the diagonal edges of pixel art, keeps its colours |
+| `Scanlines` | dark gaps between the source lines |
+| `Crt` | curved glass, scanlines, aperture grille, darker corners (best from 3x) |
+
+`Nearest` costs nothing extra. `Scale2x` works on the palette indices in one pass; the
+others decode the frame to an RGB texture of the source size, then filter it into the
+window. GPU objects are only created when a filter is first used.
+
+`cargo run --example filter_gallery --features filters -- folder` saves the same
+picture through every filter, and `sdl2_window` cycles them with F4.
+
 ## Roadmap
 
 - 0.1: palette lookup, scaling modes, aspect correction, offscreen rendering
-- Pixel-art scaling filters (xBR, ScaleFX) and CRT effects
+- Display filters (feature `filters`): sharp bilinear, Scale2x, scanlines, CRT; next:
+  xBR and ScaleFX
 - HD tile replacement: draw high-resolution versions of the source tiles
 - Optional AI upscaling
 
