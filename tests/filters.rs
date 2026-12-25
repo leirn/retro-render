@@ -111,3 +111,54 @@ fn crt_curves_the_picture() {
     );
     assert_ne!(pixel(&image, 256, 128, 129), BLACK);
 }
+
+/// A 16x16 picture: a white disc on red, a green diagonal.
+fn shapes() -> Vec<u8> {
+    (0..16 * 16)
+        .map(|i| {
+            let (x, y) = (i % 16, i / 16);
+            if x == y {
+                1
+            } else if (x - 5) * (x - 5) + (y - 9) * (y - 9) < 12 {
+                2
+            } else {
+                0
+            }
+        })
+        .map(|v: i32| v as u8)
+        .collect()
+}
+
+#[test]
+fn scalefx_smooths_with_original_colours_only() {
+    let palette = palette();
+    let pixels = shapes();
+    let frame = Frame::new(16, 16, &pixels, &palette).unwrap();
+    let nearest = render(48, 48, &frame, Filter::Nearest, ScalingMode::default());
+    let scalefx = render(48, 48, &frame, Filter::ScaleFx, ScalingMode::default());
+    assert_ne!(scalefx, nearest, "edges moved");
+    for colour in scalefx.chunks(4) {
+        assert!(
+            [RED, GREEN, WHITE].contains(&colour.try_into().unwrap()),
+            "{colour:?}"
+        );
+    }
+    // Flat areas are untouched
+    assert_eq!(pixel(&scalefx, 48, 46, 2), RED);
+}
+
+#[test]
+fn xbr_blends_diagonals() {
+    let palette = palette();
+    let pixels = shapes();
+    let frame = Frame::new(16, 16, &pixels, &palette).unwrap();
+    let nearest = render(64, 64, &frame, Filter::Nearest, ScalingMode::default());
+    let xbr = render(64, 64, &frame, Filter::Xbr, ScalingMode::default());
+    assert_ne!(xbr, nearest);
+    let blended = xbr
+        .chunks(4)
+        .filter(|c| ![RED, GREEN, WHITE].contains(&(*c).try_into().unwrap()))
+        .count();
+    assert!(blended > 0, "anti-aliased edges");
+    assert_eq!(pixel(&xbr, 64, 62, 2), RED);
+}
